@@ -1,3 +1,68 @@
+<?php
+
+  function formatDuration($weeks) {
+    $weeks = (int) $weeks;
+    return $weeks === 1 ? "1 week" : $weeks . " weeks";
+  }
+
+
+  function getCoursesByLevel($courses, $level) {
+    return array_filter(
+      $courses,
+      fn($course) => $course["category"]["Level"] === $level
+    );
+  }
+
+  function getCourseSummaries($courses) {
+    return array_map(
+      fn($course) => $course["title"] . " (" . $course["category"]["Length"] . ")",
+      $courses
+    );
+  }
+
+  function getTotalWeeks($courses) {
+    return array_reduce(
+      $courses,
+      fn($total, $course) => $total + (int) $course["category"]["Length"],
+      0
+    );
+  }
+
+  $featuredCourses = [
+    [
+      "title" => "4CS019 Introduction to Object-Oriented Programming",
+      "description" => "Learn classes, objects, inheritance and polymorphism using Java.",
+      "imgSrc" => "Assets/subject.png",
+      "alt" => "Java code on a laptop screen",
+      "category" => ["Level" => "Beginner", "Length" => "8 weeks"]
+    ],
+    [
+      "title" => "4CS020 Introduction to Databases",
+      "description" => "Design tables, write SQL queries and understand data relationships.",
+      "imgSrc" => "Assets/subject.png",
+      "alt" => "Database tables and SQL queries",
+      "category" => ["Level" => "Intermediate", "Length" => "6 weeks"]
+    ],
+    [
+      "title" => "4CS021 Web Development Basics",
+      "description" => "Build web pages with HTML, CSS and PHP from scratch.",
+      "imgSrc" => "Assets/subject.png",
+      "alt" => "HTML code in a code editor",
+      "category" => ["Level" => "Beginner", "Length" => "4 weeks"]
+    ],
+    [
+      "title" => "4CS022 Data Structures and Algorithms",
+      "description" => "Understand lists, trees, sorting and searching techniques.",
+      "imgSrc" => "Assets/subject.png",
+      "alt" => "A tree diagram of connected nodes",
+      "category" => ["Level" => "Advanced", "Length" => "10 weeks"]
+    ],
+  ];
+
+  $beginnerCourses = getCoursesByLevel($featuredCourses, "Beginner");
+  $courseSummaries = getCourseSummaries($featuredCourses);
+  $totalWeeks      = getTotalWeeks($featuredCourses);
+?>
 <!doctype html>
 <html lang="en">
   <head>
@@ -12,27 +77,6 @@
     />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <?php
-    $subjects = [
-      [
-        "title" => "4CS019 Introduction to Object-Oriented Programming",
-        "description" => "Learn classes, objects, inheritance and polymorphism using Java.",
-        "imgSrc" => "Assets/subject.png"
-      ],
-      [
-        "title" => "4CS020 Introduction to Databases",
-        "description" => "Design tables, write SQL queries and understand data
-                relationships.",
-        "imgSrc" => "Assets/subject.png"
-      ],
-      [
-        "title" => "4CS021 Web Development Basics",
-        "description" => "Learn classes, objects, inheritance and polymorphism using Java.",
-        "imgSrc" => "Assets/subject.png"
-      ],
-
-    ]
-  ?>
   <body>
     <header>
       <nav class="header-nav">
@@ -84,24 +128,55 @@
             </a>
           </div>
         </section>
+
         <section id="subjects">
           <h2>Subjects</h2>
           <div class="subjects-grid">
-          <?php foreach($subjects as $subject): ?>
-            <article class="subject-card">
-              <figure>
-                <img src="<?= $subject["imgSrc"]?>" alt="Code on a laptop screen" />
-                <figcaption>
-                  <?= $subject["title"]?>
-                </figcaption>
-              </figure>
-              <p>
-                <?= $subject["description"]?>
-              </p>
-            </article>
-          <?php endforeach; ?>
+            <?php foreach ($featuredCourses as $course): ?>
+              <article class="subject-card">
+                <figure>
+                  <img src="<?= $course["imgSrc"] ?>" alt="<?= $course["alt"] ?>" />
+                  <figcaption><?= $course["title"] ?></figcaption>
+                </figure>
+                <p><?= $course["description"] ?></p>
+                <span>
+                  <?= $course["category"]["Level"] ?> ·
+                  <?= formatDuration($course["category"]["Length"]) ?>
+                </span>
+              </article>
+            <?php endforeach; ?>
           </div>
         </section>
+
+        <section id="beginner">
+          <h2>Beginner Courses</h2>
+          <div class="subjects-grid">
+            <?php foreach ($beginnerCourses as $course): ?>
+              <article class="subject-card">
+                <figure>
+                  <img src="<?= $course["imgSrc"] ?>" alt="<?= $course["alt"] ?>" />
+                  <figcaption><?= $course["title"] ?></figcaption>
+                </figure>
+                <p><?= $course["description"] ?></p>
+                <span>
+                  <?= $course["category"]["Level"] ?> ·
+                  <?= formatDuration($course["category"]["Length"]) ?>
+                </span>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        </section>
+
+        <section id="glance">
+          <h2>Course at a glance</h2>
+          <ul>
+            <?php foreach ($courseSummaries as $summary): ?>
+              <li><?= $summary ?></li>
+            <?php endforeach; ?>
+          </ul>
+          <p>Total study time: <?= formatDuration($totalWeeks) ?></p>
+        </section>
+
         <section id="media">
           <h2>Video and Audio Lessons</h2>
           <div class="media-grid">
