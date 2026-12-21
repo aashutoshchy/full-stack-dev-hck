@@ -1,180 +1,111 @@
 <?php
+require __DIR__ . '/connect.php';
+require __DIR__ . '/functions.php';
 
-  function formatDuration($weeks) {
-    $weeks = (int) $weeks;
-    return $weeks === 1 ? "1 week" : $weeks . " weeks";
-  }
+$search = trim($_GET['q'] ?? '');
+$filter = trim($_GET['filter'] ?? '');
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$perPage = 10;
+$where = [];
+$params = [];
+if ($search !== '') {
+  $where[] = 'm.CourseTitle LIKE :search';
+  $params['search'] = '%' . $search . '%';
+}
+if ($filter !== '') {
+  $where[] = 'm.CourseLevel = :filter';
+  $params['filter'] = $filter;
+}
+$whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+$fromSql = ' FROM courses m';
 
+$count = $pdo->prepare('SELECT COUNT(*)' . $fromSql . $whereSql);
+$count->execute($params);
+$totalPages = max(1, (int) ceil((int) $count->fetchColumn() / $perPage));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $perPage;
 
-  function getCoursesByLevel($courses, $level) {
-    return array_filter(
-      $courses,
-      fn($course) => $course["category"]["Level"] === $level
-    );
-  }
+$stmt = $pdo->prepare('SELECT m.*' . $fromSql . $whereSql
+  . ' ORDER BY m.CourseID DESC LIMIT :limit OFFSET :offset');
+foreach ($params as $key => $value) {
+  $stmt->bindValue(':' . $key, $value);
+}
+$stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->execute();
+$rows = $stmt->fetchAll();
 
-  function getCourseSummaries($courses) {
-    return array_map(
-      fn($course) => $course["title"] . " (" . $course["category"]["Length"] . ")",
-      $courses
-    );
-  }
+// All courses, for the Beginner and At a glance sections
+$all = $pdo->prepare('SELECT * FROM courses ORDER BY CourseID');
+$all->execute();
+$allCourses = $all->fetchAll();
+$beginnerCourses = getCoursesByLevel($allCourses, 'Beginner');
 
-  function getTotalWeeks($courses) {
-    return array_reduce(
-      $courses,
-      fn($total, $course) => $total + (int) $course["category"]["Length"],
-      0
-    );
-  }
-
-  $featuredCourses = [
-    [
-      "title" => "4CS019 Introduction to Object-Oriented Programming",
-      "description" => "Learn classes, objects, inheritance and polymorphism using Java.",
-      "imgSrc" => "Assets/subject.png",
-      "alt" => "Java code on a laptop screen",
-      "category" => ["Level" => "Beginner", "Length" => "8 weeks"]
-    ],
-    [
-      "title" => "4CS020 Introduction to Databases",
-      "description" => "Design tables, write SQL queries and understand data relationships.",
-      "imgSrc" => "Assets/subject.png",
-      "alt" => "Database tables and SQL queries",
-      "category" => ["Level" => "Intermediate", "Length" => "6 weeks"]
-    ],
-    [
-      "title" => "4CS021 Web Development Basics",
-      "description" => "Build web pages with HTML, CSS and PHP from scratch.",
-      "imgSrc" => "Assets/subject.png",
-      "alt" => "HTML code in a code editor",
-      "category" => ["Level" => "Beginner", "Length" => "4 weeks"]
-    ],
-    [
-      "title" => "4CS022 Data Structures and Algorithms",
-      "description" => "Understand lists, trees, sorting and searching techniques.",
-      "imgSrc" => "Assets/subject.png",
-      "alt" => "A tree diagram of connected nodes",
-      "category" => ["Level" => "Advanced", "Length" => "10 weeks"]
-    ],
-  ];
-
-  $beginnerCourses = getCoursesByLevel($featuredCourses, "Beginner");
-  $courseSummaries = getCourseSummaries($featuredCourses);
-  $totalWeeks      = getTotalWeeks($featuredCourses);
+require __DIR__ . '/header.php';
 ?>
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MyThirdTeacher - Student Learning Resource Platform</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="style.css" />
-  </head>
-  <body>
-    <header>
-      <nav class="header-nav">
-        <a href="#home">
-          <img
-            class="header-logo"
-            src="Assets/Logo.png"
-            alt="MyThirdTeacher logo"
-          />
-        </a>
-        <ul class="nav-links">
-          <li><a href="#home">Home</a></li>
-          <li><a href="#subjects">Subjects</a></li>
-          <li><a href="#media">Media</a></li>
-          <li><a href="#resources">Resources</a></li>
-        </ul>
-      </nav>
-    </header>
     <div class="page">
       <main>
         <section id="home">
           <h1>Welcome Aashutosh Chaudhary, what would you like to do today?</h1>
           <div class="home-cards">
-            <a class="home-card" href="#subjects">
-              <p class="home-card-title">
-                <img src="Assets/heroIcon.svg" alt="" />Learn / Revise
-              </p>
-              <p>
-                Learn something new, or revise what you have already studied.
-              </p>
+<?php foreach ([
+  ['#subjects', 'Learn / Revise', 'Learn something new, or revise what you have already studied.'],
+  ['#media', 'Watch / Listen', 'Watch lecture videos and listen to audio lessons.'],
+  ['#resources', 'Study Resources', 'Download notes, past papers and practice worksheets.'],
+  ['#announcements', 'Announcements', 'Check upcoming deadlines and important updates.'],
+] as [$link, $label, $text]): ?>
+            <a class="home-card" href="<?= $link ?>">
+              <p class="home-card-title"><img src="Assets/heroIcon.svg" alt="" /><?= $label ?></p>
+              <p><?= $text ?></p>
             </a>
-            <a class="home-card" href="#media">
-              <p class="home-card-title">
-                <img src="Assets/heroIcon.svg" alt="" />Watch / Listen
-              </p>
-              <p>Watch lecture videos and listen to audio lessons.</p>
-            </a>
-            <a class="home-card" href="#resources">
-              <p class="home-card-title">
-                <img src="Assets/heroIcon.svg" alt="" />Study Resources
-              </p>
-              <p>Download notes, past papers and practice worksheets.</p>
-            </a>
-            <a class="home-card" href="#announcements">
-              <p class="home-card-title">
-                <img src="Assets/heroIcon.svg" alt="" />Announcements
-              </p>
-              <p>Check upcoming deadlines and important updates.</p>
-            </a>
+<?php endforeach; ?>
           </div>
         </section>
 
         <section id="subjects">
           <h2>Subjects</h2>
+          <form class="search-form" method="get" action="index.php#subjects">
+            <input type="search" name="q" placeholder="Search by title" value="<?= h($search) ?>">
+            <select name="filter">
+              <option value="">All levels</option>
+              <?php foreach (LEVELS as $level): ?>
+                <option <?= $filter === $level ? 'selected' : '' ?>><?= $level ?></option>
+              <?php endforeach; ?>
+            </select>
+            <button type="submit">Search</button>
+            <a href="index.php#subjects">Reset</a>
+          </form>
+          <?php if (!$rows): ?><p>No records found.</p><?php endif; ?>
           <div class="subjects-grid">
-            <?php foreach ($featuredCourses as $course): ?>
-              <article class="subject-card">
-                <figure>
-                  <img src="<?= $course["imgSrc"] ?>" alt="<?= $course["alt"] ?>" />
-                  <figcaption><?= $course["title"] ?></figcaption>
-                </figure>
-                <p><?= $course["description"] ?></p>
-                <span>
-                  <?= $course["category"]["Level"] ?> ·
-                  <?= formatDuration($course["category"]["Length"]) ?>
-                </span>
-              </article>
-            <?php endforeach; ?>
+            <?php foreach ($rows as $row) courseCard($row); ?>
           </div>
+          <nav class="pagination">
+            <?php for ($i = 1; $i <= $totalPages; $i++):
+              $link = ['page' => $i];
+              if ($search !== '') $link['q'] = $search;
+              if ($filter !== '') $link['filter'] = $filter;
+            ?>
+              <a href="<?= h('index.php?' . http_build_query($link) . '#subjects') ?>" <?= $i === $page ? 'aria-current="page"' : '' ?>><?= $i ?></a>
+            <?php endfor; ?>
+          </nav>
         </section>
 
         <section id="beginner">
           <h2>Beginner Courses</h2>
+          <?php if (!$beginnerCourses): ?><p>No records found.</p><?php endif; ?>
           <div class="subjects-grid">
-            <?php foreach ($beginnerCourses as $course): ?>
-              <article class="subject-card">
-                <figure>
-                  <img src="<?= $course["imgSrc"] ?>" alt="<?= $course["alt"] ?>" />
-                  <figcaption><?= $course["title"] ?></figcaption>
-                </figure>
-                <p><?= $course["description"] ?></p>
-                <span>
-                  <?= $course["category"]["Level"] ?> ·
-                  <?= formatDuration($course["category"]["Length"]) ?>
-                </span>
-              </article>
-            <?php endforeach; ?>
+            <?php foreach ($beginnerCourses as $row) courseCard($row); ?>
           </div>
         </section>
 
         <section id="glance">
           <h2>Course at a glance</h2>
           <ul>
-            <?php foreach ($courseSummaries as $summary): ?>
-              <li><?= $summary ?></li>
+            <?php foreach (getCourseSummaries($allCourses) as $summary): ?>
+              <li><?= h($summary) ?></li>
             <?php endforeach; ?>
           </ul>
-          <p>Total study time: <?= formatDuration($totalWeeks) ?></p>
+          <p>Total study time: <?= formatDuration(getTotalWeeks($allCourses)) ?></p>
         </section>
 
         <section id="media">
@@ -182,19 +113,14 @@
           <div class="media-grid">
             <article class="media-video">
               <h3>Featured Lesson: What is a Class?</h3>
-              <video
-                controls
-                poster="https://www.mysecondteacher.com.np/_next/static/media/Sulav-Sir-and-Alisha-1-cropped.0a7j8rq3z2mne.webp"
-              >
+              <video controls poster="https://www.mysecondteacher.com.np/_next/static/media/Sulav-Sir-and-Alisha-1-cropped.0a7j8rq3z2mne.webp">
                 <source src="" type="video/mp4" />
               </video>
             </article>
             <article class="media-audio">
               <h3>Audio Lesson: Revision Podcast</h3>
               <p>Listen to a 10 minute summary of this week's topics.</p>
-              <audio controls>
-                <source src="" type="audio/mpeg" />
-              </audio>
+              <audio controls><source src="" type="audio/mpeg" /></audio>
             </article>
           </div>
         </section>
@@ -234,8 +160,6 @@
         </ul>
       </aside>
     </div>
-    <footer>
-      <p>&copy; 2026 MyThirdTeacher</p>
-    </footer>
+    <footer><p>&copy; 2026 MyThirdTeacher</p></footer>
   </body>
 </html>
